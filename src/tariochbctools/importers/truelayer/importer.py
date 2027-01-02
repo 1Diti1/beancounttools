@@ -28,6 +28,13 @@ TX_OPTIONAL_META_ID_FIELDS = (
     "provider_reference",
 )
 
+# TrueLayer may change transaction_id between requests, the normalised ID stays
+# the same but not every provider has it.
+TX_DEDUPLICATION_ID_FIELDS = (
+    "transaction_id",
+    "normalised_provider_transaction_id",
+)
+
 
 class Importer(beangulp.Importer):
     """An importer for Truelayer API (e.g. for Revolut)."""
@@ -318,4 +325,4 @@ class Importer(beangulp.Importer):
 
         return entries
 
-    cmp = ReferenceDuplicatesComparator(TX_MANDATORY_ID_FIELDS)
+    cmp = ReferenceDuplicatesComparator(TX_DEDUPLICATION_ID_FIELDS)

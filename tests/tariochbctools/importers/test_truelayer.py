@@ -216,6 +216,36 @@ def test_trx_meta_id_is_optional(importer, id_field):
     assert entries[0].meta.get(id_field) is None
 
 
+def _deduplicate(importer, new_trx, existing_trx):
+    """Is the new transaction marked as a duplicate of the existing one?"""
+    new, existing = (
+        importer._extract_transaction(trx, "Assets:Other", [trx], invert_sign=False)
+        for trx in (new_trx, existing_trx)
+    )
+    importer.deduplicate(new, existing)
+    return "__duplicate__" in new[0].meta
+
+
+def test_deduplicate_with_changed_transaction_id(importer, tmp_trx):
+    """TrueLayer may return the same transaction with another transaction_id."""
+    assert _deduplicate(importer, tmp_trx | {"transaction_id": "changed"}, tmp_trx)
+
+
+def test_deduplicate_without_normalised_id(importer):
+    tmp_trx = json.loads(TEST_TRX_WITHOUT_IDS)
+    assert _deduplicate(importer, tmp_trx, tmp_trx)
+    assert not _deduplicate(importer, tmp_trx | {"transaction_id": "other"}, tmp_trx)
+
+
+def test_deduplicate_keeps_different_transactions(importer, tmp_trx):
+    """Same day, account and amount, but not the same transaction."""
+    other = tmp_trx | {
+        "transaction_id": "other",
+        "normalised_provider_transaction_id": "txn-other",
+    }
+    assert not _deduplicate(importer, other, tmp_trx)
+
+
 @pytest.mark.parametrize("account_id", yaml.safe_load(TEST_CONFIG)["accounts"].keys())
 def test_get_account_for_account_id(importer, account_id):
     assert (
